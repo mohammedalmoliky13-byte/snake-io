@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<title>ثعبان.io</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#0b0f1a;color:#fff;
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;touch-action:none;overscroll-behavior:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none}
+#lb{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+  background:rgba(0,0,0,.35);border-radius:12px;padding:8px 10px;min-width:150px;font-size:13px;direction:rtl;backdrop-filter:blur(4px)}
+#lb .t{font-weight:700;color:#ffd166;margin-bottom:4px;text-align:center}
+#lb .row{display:flex;justify-content:space-between;gap:12px;opacity:.85;line-height:1.5}
+#lb .row.me{color:#4cc9f0;opacity:1;font-weight:700}
+#stats{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));text-align:left;direction:rtl}
+#score{font-size:18px;font-weight:800;text-shadow:0 2px 6px #000}
+#rank{font-size:13px;opacity:.8}
+#fps{font-size:11px;opacity:.55;margin-top:2px;direction:ltr;text-align:right}
+#mini{position:absolute;top:calc(78px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:110px;height:110px;opacity:.9}
+#joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;
+  background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);left:110px;top:calc(100% - 120px);transition:opacity .2s}
+#joy.idle{opacity:.45}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+  background:rgba(255,255,255,.55);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#boost{position:absolute;pointer-events:auto;right:calc(28px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));
+  width:92px;height:92px;border-radius:50%;border:3px solid rgba(255,209,102,.8);background:rgba(255,209,102,.18);
+  color:#ffd166;font-size:34px;font-weight:900;touch-action:none;transition:transform .08s,background .08s}
+#boost.on{transform:scale(.92);background:rgba(255,209,102,.5);color:#fff}
+#deskHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:13px;opacity:.55;white-space:nowrap}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,15,.55);backdrop-filter:blur(3px);z-index:5}
+.card{background:rgba(20,26,44,.92);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:26px 24px;width:min(92vw,360px);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+h1{font-size:44px;font-weight:900;letter-spacing:1px;margin-bottom:16px}
+h1 span{color:#06d6a0}
+h2{font-size:30px;margin-bottom:12px}
+.card p{margin:6px 0;font-size:17px;opacity:.9}
+input{width:100%;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(0,0,0,.35);color:#fff;text-align:center;outline:none;user-select:text;-webkit-user-select:text}
+input:focus{border-color:#4cc9f0}
+.colors{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
+.colors button{width:32px;height:32px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.colors button.sel{border-color:#fff;transform:scale(1.12)}
+.btn{width:100%;margin-top:10px;font-size:22px;font-weight:800;padding:13px;border:0;border-radius:14px;cursor:pointer;color:#0b0f1a;background:linear-gradient(135deg,#06d6a0,#4cc9f0)}
+.btn:active{transform:scale(.97)}
+.hint{font-size:13px!important;opacity:.6!important;margin-top:12px!important;line-height:1.6}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden">
+  <div id="lb"></div>
+  <div id="stats"><div id="score">الطول: 0</div><div id="rank"></div><div id="fps">0 FPS</div></div>
+  <canvas id="mini"></canvas>
+  <div id="joy" class="idle"><div id="knob"></div></div>
+  <button id="boost">⚡</button>
+  <div id="deskHint">حرّك الماوس للتوجيه • اضغط مطوّلاً أو Space للتسريع</div>
+</div>
+<div id="menu" class="overlay">
+  <div class="card">
+    <h1>ثعبان<span>.io</span></h1>
+    <input id="name" maxlength="14" placeholder="اكتب اسمك" autocomplete="off">
+    <div class="colors" id="colors"></div>
+    <button class="btn" id="play">العب</button>
+    <p class="hint">كُل النقاط لتكبر، واجعل الثعابين الأخرى تصطدم بجسمك.<br>إذا لمس رأسك جسم ثعبان آخر تخسر!</p>
+  </div>
+</div>
+<div id="over" class="overlay hidden">
+  <div class="card">
+    <h2>انتهت اللعبة 💀</h2>
+    <p>طولك: <b id="final">0</b></p>
+    <p>أفضل نتيجة: <b id="best">0</b></p>
+    <button class="btn" id="again">العب مرة أخرى</button>
+    <button class="btn" id="toMenu" style="background:rgba(255,255,255,.12);color:#fff;font-size:18px">القائمة</button>
+  </div>
+</div>
+<script>
+(() => {
+"use strict";
+const WORLD = 3000, FOOD_COUNT = 900, BOT_COUNT = 14;
+const BASE_SPEED = 175, BOOST_SPEED = 350, TURN = 4.4, MAX_SEGS = 320;
+const COLORS = ['#ff4d6d','#ffb703','#06d6a0','#4cc9f0','#b388ff','#ff8fab','#90e0ef','#f9844a','#43aa8b','#e9ff70'];
+const NAMES = ['صقر','ذيب','نمر','برق','ريم','فهد','شاهين','عاصفة','ليث','نجم','سهم','قمر','رعد','غيم','جمر','أسد','بركان','زئبق'];
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+const $ = s => document.querySelector(s);
+const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+function shade(hex, p) {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  const f = p < 0 ? 0 : 255, t = Math.abs(p);
+  return `rgb(${Math.round((f - r) * t + r)},${Math.round((f - g) * t + g)},${Math.round((f - b) * t + b)})`;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS2 = COLORS.map(c => shade(c, -0.32));
+const cv = $('#game'), ctx = cv.getContext('2d', { alpha: false });
+const mini = $('#mini'), mctx = mini.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR | 0; cv.height = H * DPR | 0;
+  mini.width = mini.height = 110 * DPR | 0;
+}
+addEventListener('resize', resize); resize();
+const foods = []; let naturalCount = 0;
+function addFood(x, y, v, ci, natural) {
+  if (foods.length > 3200) return;
+  foods.push({ x, y, v, r: 3 + Math.sqrt(v) * 2.3, ci: ci ?? (Math.random() * COLORS.length | 0), ph: rand(0, TAU), natural });
+  if (natural) naturalCount++;
+}
+function removeFood(i) {
+  if (foods[i].natural) naturalCount--;
+  foods[i] = foods[foods.length - 1]; foods.pop();
+}
+function spawnNatural() {
+  const a = rand(0, TAU), d = Math.sqrt(Math.random()) * (WORLD - 40);
+  addFood(Math.cos(a) * d, Math.sin(a) * d, rand(0.6, 1.8), null, true);
+}
+class Snake {
+  constructor(name, ci, player) {
+    this.name = name; this.ci = ci; this.color = COLORS[ci]; this.color2 = COLORS2[ci];
+    this.player = player; this.alive = true; this.boost = false; this.boosting = false;
+    this.dropT = 0; this.aiT = 0; this.boostT = 0; this.deadT = 0;
+    this.mass = player ? 20 : rand(20, 140);
+    const a = rand(0, TAU), d = rand(0, WORLD * 0.75);
+    const x = Math.cos(a) * d, y = Math.sin(a) * d;
+    this.angle = rand(0, TAU); this.target = this.angle;
+    const sp = this.spacing(), n = this.targetLen();
+    this.segs = [];
+    for (let i = 0; i < n; i++) this.segs.push({ x: x - Math.cos(this.angle) * i * sp, y: y - Math.sin(this.angle) * i * sp });
+    this.minX = this.maxX = x; this.minY = this.maxY = y;
+  }
+  get r() { return 8 + Math.min(20, Math.sqrt(this.mass) * 0.6); }
+  spacing() { return this.r * 0.42; }
+  targetLen() { return Math.min(MAX_SEGS, Math.floor(14 + this.mass * 0.35)); }
+  update(dt) {
+    const segs = this.segs, h = segs[0];
+    const d = angDiff(this.target, this.angle);
+    const mt = TURN * dt * (this.boosting ? 0.85 : 1) * Math.min(1, 14 / this.r + 0.45);
+    this.angle += Math.max(-mt, Math.min(mt, d));
+    this.boosting = this.boost && this.mass > 12;
+    const sp = this.boosting ? BOOST_SPEED : BASE_SPEED;
+    h.x += Math.cos(this.angle) * sp * dt;
+    h.y += Math.sin(this.angle) * sp * dt;
+    if (this.boosting) {
+      this.mass -= dt * 5;
+      this.dropT += dt;
+      if (this.dropT > 0.1) {
+        this.dropT = 0;
+        const t = segs[segs.length - 1];
+        addFood(t.x + rand(-4, 4), t.y + rand(-4, 4), 0.45, this.ci, false);
+      }
+    }
+    const s = this.spacing();
+    let minX = h.x, maxX = h.x, minY = h.y, maxY = h.y;
+    for (let i = 1; i < segs.length; i++) {
+      const a = segs[i - 1], b = segs[i];
+      const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+      if (dist > s) { const k = s / dist; b.x = a.x + dx * k; b.y = a.y + dy * k; }
+      if (b.x < minX) minX = b.x; else if (b.x > maxX) maxX = b.x;
+      if (b.y < minY) minY = b.y; else if (b.y > maxY) maxY = b.y;
+    }
+    this.minX = minX; this.maxX = maxX; this.minY = minY; this.maxY = maxY;
+    const tl = this.targetLen();
+    while (segs.length < tl) { const l = segs[segs.length - 1]; segs.push({ x: l.x, y: l.y }); }
+    if (segs.length > tl) segs.length = tl;
+  }
+  eat(dt) {
+    const h = this.segs[0], r = this.r, mag = r + 32;
+    const k = Math.min(1, dt * 9);
+    for (let i = foods.length - 1; i >= 0; i--) {
+      const f = foods[i], dx = h.x - f.x, dy = h.y - f.y;
+      if (dx > mag || dx < -mag || dy > mag || dy < -mag) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < r + f.r * 0.4) { this.mass += f.v; removeFood(i); }
+      else if (d < mag) { f.x += dx * k; f.y += dy * k; }
+    }
+  }
+  think(dt) {
+    const h = this.segs[0];
+    this.aiT -= dt; this.boostT -= dt;
+    const look = this.r * 3 + 60;
+    const px = h.x + Math.cos(this.angle) * look, py = h.y + Math.sin(this.angle) * look;
+    let danger = false;
+    if (px * px + py * py > (WORLD - 70) ** 2) {
+      this.target = Math.atan2(-h.y, -h.x); danger = true;
+    } else {
+      outer: for (const o of snakes) {
+        if (!o.alive || o === this) continue;
+        const pad = look + o.r + this.r;
+        if (h.x < o.minX - pad || h.x > o.maxX + pad || h.y < o.minY - pad || h.y > o.maxY + pad) continue;
+        const lim = (o.r + this.r + 14) ** 2;
+        for (let i = 0; i < o.segs.length; i += 2) {
+          const g = o.segs[i], dx = px - g.x, dy = py - g.y;
+          if (dx * dx + dy * dy < lim) {
+            const away = Math.atan2(h.y - g.y, h.x - g.x);
+            this.target = this.angle + (angDiff(away, this.angle) > 0 ? 1.5 : -1.5);
+            danger = true; break outer;
+          }
+        }
+      }
+    }
+    if (danger) { this.boost = false; this.boostT = 0; this.aiT = 0.12; return; }
+    if (this.aiT <= 0) {
+      this.aiT = rand(0.25, 0.6);
+      let best = null, bs = Infinity;
+      for (let i = 0; i < foods.length; i++) {
+        const f = foods[i], dx = f.x - h.x, dy = f.y - h.y;
+        if (dx > 380 || dx < -380 || dy > 380 || dy < -380) continue;
+        const sc = (dx * dx + dy * dy) / (f.v * f.v + 0.5);
+        if (sc < bs) { bs = sc; best = f; }
+      }
+      this.target = best ? Math.atan2(best.y - h.y, best.x - h.x) : this.angle + rand(-1, 1);
+      if (this.boostT <= 0 && this.mass > 60 && Math.random() < 0.08) this.boostT = rand(0.5, 1.4);
+    }
+    this.boost = this.boostT > 0;
+  }
+}
+let snakes = [], player = null, state = 'menu';
+const cam = { x: 0, y: 0, z: 1 };
+let best = 0; try { best = +localStorage.getItem('snake_best') || 0; } catch (e) {}
+function newBot() { return new Snake(NAMES[Math.random() * NAMES.length | 0], Math.random() * COLORS.length | 0, false); }
+for (let i = 0; i < BOT_COUNT; i++) snakes.push(newBot());
+for (let i = 0; i < FOOD_COUNT; i++) spawnNatural();
+function kill(s) {
+  s.alive = false; s.deadT = 0;
+  const segs = s.segs, n = Math.max(1, Math.ceil(segs.length / 2));
+  const v = Math.max(1, s.mass * 0.75 / n);
+  for (let i = 0; i < segs.length; i += 2) {
+    const g = segs[i];
+    addFood(g.x + rand(-s.r * .6, s.r * .6), g.y + rand(-s.r * .6, s.r * .6), v, s.ci, false);
+  }
+  if (s.player) {
+    state = 'dead';
+    const sc = Math.floor(s.mass);
+    if (sc > best) { best = sc; try { localStorage.setItem('snake_best', best); } catch (e) {} }
+    $('#final').textContent = sc; $('#best').textContent = best;
+    setTimeout(() => { $('#hud').classList.add('hidden'); $('#over').classList.remove('hidden'); }, 900);
+  }
+}
+function collisions() {
+  for (const s of snakes) {
+    if (!s.alive) continue;
+    const h = s.segs[0];
+    if (h.x * h.x + h.y * h.y > WORLD * WORLD) { kill(s); continue; }
+    for (const o of snakes) {
+      if (o === s || !o.alive) continue;
+      const pad = s.r + o.r;
+      if (h.x < o.minX - pad || h.x > o.maxX + pad || h.y < o.minY - pad || h.y > o.maxY + pad) continue;
+      const lim = (o.r + s.r * 0.45) ** 2;
+      let hit = false;
+      for (let i = 0; i < o.segs.length; i++) {
+        const g = o.segs[i], dx = h.x - g.x, dy = h.y - g.y;
+        if (dx * dx + dy * dy < lim) { hit = true; break; }
+      }
+      if (hit) { kill(s); break; }
+    }
+  }
+}
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+const joy = $('#joy'), knob = $('#knob'), boostBtn = $('#boost');
+if (isTouch) $('#deskHint').classList.add('hidden'); else { joy.classList.add('hidden'); boostBtn.classList.add('hidden'); }
+const input = { joyId: null, jx: 0, jy: 0, boostId: null, mx: 0, my: 0, mouseAim: false, mouseBoost: false, keys: {} };
+function resetJoy() {
+  joy.style.left = '110px'; joy.style.top = 'calc(100% - 120px)';
+  knob.style.transform = ''; joy.classList.add('idle');
+}
+cv.addEventListener('pointerdown', e => {
+  if (state !== 'play') return;
+  if (e.pointerType === 'mouse') { input.mouseAim = true; input.mouseBoost = true; return; }
+  if (input.joyId === null) {
+    input.joyId = e.pointerId; input.jx = e.clientX; input.jy = e.clientY;
+    joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; joy.classList.remove('idle');
+  }
+});
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { input.mx = e.clientX; input.my = e.clientY; input.mouseAim = true; return; }
+  if (e.pointerId === input.joyId && player && player.alive) {
+    const dx = e.clientX - input.jx, dy = e.clientY - input.jy, d = Math.hypot(dx, dy);
+    if (d > 6) player.target = Math.atan2(dy, dx);
+    const k = d > 45 ? 45 / d : 1;
+    knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+  }
+});
+function endPointer(e) {
+  if (e.pointerType === 'mouse') input.mouseBoost = false;
+  if (e.pointerId === input.joyId) { input.joyId = null; resetJoy(); }
+  if (e.pointerId === input.boostId) { input.boostId = null; boostBtn.classList.remove('on'); }
+}
+addEventListener('pointerup', endPointer);
+addEventListener('pointercancel', endPointer);
+boostBtn.addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  input.boostId = e.pointerId; boostBtn.classList.add('on');
+});
+addEventListener('keydown', e => {
+  input.keys[e.code] = true;
+  if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) input.mouseAim = false;
+  if (e.code === 'Space' && state === 'play') e.preventDefault();
+});
+addEventListener('keyup', e => { input.keys[e.code] = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (state === 'play') e.preventDefault(); }, { passive: false });
+function playerInput() {
+  if (!player || !player.alive) return;
+  const K = input.keys;
+  if (K.ArrowLeft || K.KeyA) player.target = player.angle - 1;
+  else if (K.ArrowRight || K.KeyD) player.target = player.angle + 1;
+  else if (input.mouseAim && !isTouch) {
+    const h = player.segs[0];
+    const sx = (h.x - cam.x) * cam.z + W / 2, sy = (h.y - cam.y) * cam.z + H / 2;
+    player.target = Math.atan2(input.my - sy, input.mx - sx);
+  }
+  player.boost = input.boostId !== null || input.mouseBoost || !!K.Space || !!K.ArrowUp || !!K.KeyW;
+}
+function update(dt) {
+  playerInput();
+  for (const s of snakes) if (s.alive) { if (!s.player) s.think(dt); s.update(dt); }
+  for (const s of snakes) if (s.alive) s.eat(dt);
+  collisions();
+  for (let n = 0; n < 12 && naturalCount < FOOD_COUNT; n++) spawnNatural();
+  for (let i = 0; i < snakes.length; i++) {
+    const s = snakes[i];
+    if (!s.alive && !s.player && (s.deadT += dt) > 2) snakes[i] = newBot();
+  }
+  let focus = player && player.alive ? player : null;
+  if (!focus) { if (state === 'menu') focus = snakes.find(s => s.alive && !s.player); }
+  if (focus) {
+    const h = focus.segs[0], k = Math.min(1, dt * 12);
+    cam.x += (h.x - cam.x) * k; cam.y += (h.y - cam.y) * k;
+    const tz = Math.sqrt(W * H) / 950 * Math.max(0.45, 1.15 - (focus.r - 9) * 0.025);
+    cam.z += (tz - cam.z) * Math.min(1, dt * 2);
+  }
+}
+const buckets = COLORS.map(() => []);
+let vx0, vx1, vy0, vy1;
+function drawSnake(s, t) {
+  const r = s.r, pad = r * 2;
+  if (s.maxX < vx0 - pad || s.minX > vx1 + pad || s.maxY < vy0 - pad || s.minY > vy1 + pad) return;
+  const segs = s.segs, n = segs.length;
+  const x0 = vx0 - pad, x1 = vx1 + pad, y0 = vy0 - pad, y1 = vy1 + pad;
+  const rad = i => i > n - 10 ? r * (0.55 + 0.45 * (n - i) / 10) : r;
+  if (s.boosting) {
+    ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 0.02);
+    ctx.fillStyle = s.color; ctx.beginPath();
+    for (let i = n - 1; i >= 0; i -= 2) { const g = segs[i]; if (g.x < x0 || g.x > x1 || g.y < y0 || g.y > y1) continue;
+      const rr = rad(i) * 1.7; ctx.moveTo(g.x + rr, g.y); ctx.arc(g.x, g.y, rr, 0, TAU); }
+    ctx.fill(); ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath();
+  for (let i = n - 1; i >= 0; i--) { const g = segs[i]; if (g.x < x0 || g.x > x1 || g.y < y0 || g.y > y1) continue;
+    const rr = rad(i) + 2; ctx.moveTo(g.x + rr, g.y); ctx.arc(g.x, g.y, rr, 0, TAU); }
+  ctx.fill();
+  let i = n - 1;
+  while (i >= 0) {
+    const band = (i / 5) | 0, end = band * 5;
+    ctx.fillStyle = band % 2 ? s.color2 : s.color; ctx.beginPath();
+    for (; i >= end; i--) { const g = segs[i]; if (g.x < x0 || g.x > x1 || g.y < y0 || g.y > y1) continue;
+      const rr = rad(i); ctx.moveTo(g.x + rr, g.y); ctx.arc(g.x, g.y, rr, 0, TAU); }
+    ctx.fill();
+  }
+  const h = segs[0], a = s.angle;
+  for (const side of [-1, 1]) {
+    const ex = h.x + Math.cos(a + side * 0.62) * r * 0.55, ey = h.y + Math.sin(a + side * 0.62) * r * 0.55;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, r * 0.36, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ex + Math.cos(s.target) * r * 0.14, ey + Math.sin(s.target) * r * 0.14, r * 0.19, 0, TAU); ctx.fill();
+  }
+  if (!s.player) {
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.font = `600 ${13 / cam.z}px system-ui,sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText(s.name, h.x, h.y - r - 8 / cam.z);
+  }
+}
+function draw(t) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#0b0f1a'; ctx.fillRect(0, 0, W, H);
+  const z = cam.z;
+  ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - cam.x * z), DPR * (H / 2 - cam.y * z));
+  vx0 = cam.x - W / 2 / z; vx1 = cam.x + W / 2 / z; vy0 = cam.y - H / 2 / z; vy1 = cam.y + H / 2 / z;
+  const G = 70; ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1.5 / z; ctx.beginPath();
+  for (let x = Math.floor(vx0 / G) * G; x < vx1; x += G) { ctx.moveTo(x, vy0); ctx.lineTo(x, vy1); }
+  for (let y = Math.floor(vy0 / G) * G; y < vy1; y += G) { ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,40,70,0.13)'; ctx.beginPath();
+  ctx.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); ctx.arc(0, 0, WORLD, 0, TAU, true); ctx.fill();
+  ctx.strokeStyle = '#ff3b5c'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, WORLD, 0, TAU); ctx.stroke();
+  for (const b of buckets) b.length = 0;
+  for (let i = 0; i < foods.length; i++) {
+    const f = foods[i];
+    if (f.x > vx0 - 20 && f.x < vx1 + 20 && f.y > vy0 - 20 && f.y < vy1 + 20) buckets[f.ci].push(f);
+  }
+  const tt = t * 0.004;
+  for (let c = 0; c < buckets.length; c++) {
+    const b = buckets[c]; if (!b.length) continue;
+    ctx.fillStyle = COLORS[c];
+    ctx.globalAlpha = 0.22; ctx.beginPath();
+    for (const f of b) { const rr = f.r * (2 + 0.3 * Math.sin(tt + f.ph)); ctx.moveTo(f.x + rr, f.y); ctx.arc(f.x, f.y, rr, 0, TAU); }
+    ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath();
+    for (const f of b) { const rr = f.r * (1 + 0.12 * Math.sin(tt + f.ph)); ctx.moveTo(f.x + rr, f.y); ctx.arc(f.x, f.y, rr, 0, TAU); }
+    ctx.fill();
+  }
+  for (const s of snakes) if (s.alive && !s.player) drawSnake(s, t);
+  if (player && player.alive) drawSnake(player, t);
+}
+function drawMini() {
+  const S = mini.width, c = S / 2, k = (c - 4) / WORLD;
+  mctx.clearRect(0, 0, S, S);
+  mctx.fillStyle = 'rgba(0,0,0,0.4)'; mctx.beginPath(); mctx.arc(c, c, c - 2, 0, TAU); mctx.fill();
+  mctx.strokeStyle = 'rgba(255,59,92,.8)'; mctx.lineWidth = 2 * DPR; mctx.stroke();
+  for (const s of snakes) {
+    if (!s.alive) continue;
+    const h = s.segs[0], me = s.player;
+    mctx.fillStyle = me ? '#fff' : s.color;
+    mctx.beginPath(); mctx.arc(c + h.x * k, c + h.y * k, (me ? 4 : 2.2) * DPR, 0, TAU); mctx.fill();
+  }
+}
+function updateUI() {
+  const list = snakes.filter(s => s.alive).sort((a, b) => b.mass - a.mass);
+  let html = '<div class="t">🏆 المتصدرون</div>';
+  list.slice(0, 8).forEach((s, i) => {
+    html += `<div class="row${s.player ? ' me' : ''}"><span>${i + 1}. ${esc(s.name)}</span><b>${Math.floor(s.mass)}</b></div>`;
+  });
+  $('#lb').innerHTML = html;
+  if (player && player.alive) {
+    $('#score').textContent = 'الطول: ' + Math.floor(player.mass);
+    $('#rank').textContent = `المركز ${list.indexOf(player) + 1} من ${list.length}`;
+  }
+}
+let last = performance.now(), fpsT = 0, fpsN = 0, uiT = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  let dt = (t - last) / 1000; last = t;
+  if (dt <= 0) return;
+  if (dt > 0.05) dt = 0.05;
+  update(dt);
+  draw(t);
+  if (state === 'play') {
+    drawMini();
+    if ((uiT += dt) > 0.4) { uiT = 0; updateUI(); }
+  }
+  fpsN++; fpsT += dt;
+  if (fpsT >= 0.5) { $('#fps').textContent = Math.round(fpsN / fpsT) + ' FPS'; fpsN = 0; fpsT = 0; }
+}
+requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
+let myColor = 2;
+const colorsBox = $('#colors');
+COLORS.forEach((c, i) => {
+  const b = document.createElement('button');
+  b.style.background = c; if (i === myColor) b.classList.add('sel');
+  b.onclick = () => { myColor = i; colorsBox.querySelectorAll('button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); };
+  colorsBox.appendChild(b);
+});
+try { $('#name').value = localStorage.getItem('snake_name') || ''; } catch (e) {}
+function start() {
+  const name = $('#name').value.trim() || 'أنت';
+  try { localStorage.setItem('snake_name', name); } catch (e) {}
+  snakes = snakes.filter(s => !s.player);
+  player = new Snake(name, myColor, true);
+  snakes.push(player);
+  const h = player.segs[0]; cam.x = h.x; cam.y = h.y;
+  input.joyId = input.boostId = null; input.mouseBoost = false; resetJoy(); boostBtn.classList.remove('on');
+  state = 'play';
+  $('#menu').classList.add('hidden'); $('#over').classList.add('hidden'); $('#hud').classList.remove('hidden');
+  updateUI();
+}
+$('#play').onclick = start;
+$('#again').onclick = start;
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+$('#toMenu').onclick = () => {
+  state = 'menu'; snakes = snakes.filter(s => !s.player); player = null;
+  $('#over').classList.add('hidden'); $('#menu').classList.remove('hidden');
+};
+})();
+</script>
+</body>
+  </html>
